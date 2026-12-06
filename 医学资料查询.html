@@ -3069,7 +3069,16 @@ document.addEventListener('keydown', function(e){
     window.__resize3d=function(){
       W=cv.clientWidth||cv.parentElement.clientWidth;
       H=cv.clientHeight||cv.parentElement.clientHeight;
-      if(!W||!H) return;
+      /* m3d-resize-v1: 真机在容器刚显示时可能量到 0，安排重试，避免永久空白 */
+      if(!W||!H){
+        if(!window.__m3dResizeRetry){
+          window.__m3dResizeRetry=setTimeout(function(){
+            window.__m3dResizeRetry=0;
+            if(visible3d && window.__resize3d) window.__resize3d();
+          },120);
+        }
+        return;
+      }
       renderer.setSize(W,H,false); camera.aspect=W/H; camera.updateProjectionMatrix();
       labelLayer.style.width=W+'px'; labelLayer.style.height=H+'px';
       wake3d();
@@ -3104,6 +3113,20 @@ document.addEventListener('keydown', function(e){
     };
     window.__cam=camera;
     wake3d();
+    /* m3d-resize-v1: 真机首帧布局滞后兜底——分多时点重测尺寸并强制补帧，
+       确保 canvas backing store 按最终容器尺寸重建，首屏不再空白 */
+    (function schedule(){
+      var n=0;
+      function recheck(){
+        n++;
+        if(window.__resize3d) window.__resize3d();
+        needFrame=true;
+        if(visible3d && loop3d && !raf3d) raf3d=requestAnimationFrame(loop3d);
+        if(n<5) setTimeout(recheck, n===1?60:(n===2?180:400));
+      }
+      requestAnimationFrame(function(){ requestAnimationFrame(recheck); });
+      setTimeout(recheck, 500);
+    })();
   }
 
   // 支持 #3d 直达（也便于无头浏览器验证）
