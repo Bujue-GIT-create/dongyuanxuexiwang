@@ -1883,11 +1883,28 @@ document.addEventListener('keydown', function(e){
     });
   }
   function show3d(force){
-    /* 3D 资源已拆为独立文件异步加载；未就绪时先等，避免读到空的 textContent */
+    /* m3d-click-v1: 点击立刻给出反馈——先切到3D视图并显示"载入中"，
+       再等资源就绪；用单一等待定时器，避免连点多开定时器造成"点几下才响应" */
+    var h=document.querySelector('.hero'); if(h) h.style.display='none';
+    var m=document.getElementById('meridian3d'); if(m) m.style.display='';
+    var t3=document.getElementById('tab3d'), tS=document.getElementById('tabStar');
+    if(t3) t3.classList.add('on'); if(tS) tS.classList.remove('on');
+    visible3d=true; pauseStar();
+    var ld0=document.getElementById('loading3d');
+    if(ld0){ ld0.style.display='flex'; ld0.textContent='正在载入 3D 资源…'; }
+
     if(!window.__MED3D_READY__){
-      var tries=0, timer=setInterval(function(){
-        if(window.__MED3D_READY__){ clearInterval(timer); show3d(true); }
-        else if(++tries>100){ clearInterval(timer); continue3d(); }
+      if(window.__m3dWaitTimer) return; // 已在等待，不再重复开定时器
+      var tries=0;
+      window.__m3dWaitTimer=setInterval(function(){
+        if(window.__MED3D_READY__){
+          clearInterval(window.__m3dWaitTimer); window.__m3dWaitTimer=0;
+          continue3d();
+        } else if(++tries>200){
+          clearInterval(window.__m3dWaitTimer); window.__m3dWaitTimer=0;
+          var l=document.getElementById('loading3d');
+          if(l) l.textContent='3D 资源加载失败：请确认 med3d 文件夹与本页面在同一目录';
+        }
       },100);
       return;
     }
